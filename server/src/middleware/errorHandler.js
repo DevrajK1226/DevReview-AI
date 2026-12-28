@@ -4,15 +4,23 @@ export function notFound(req, res) {
   res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Route not found' } });
 }
 
+export const httpError = (status, code, message) =>
+  Object.assign(new Error(message), { status, code, expose: true });
+
 // Express recognises error handlers by their four arguments.
 export function errorHandler(err, req, res, next) {
-  const status = err.status || 500;
-  if (status >= 500) logger.error({ err, requestId: req.id });
-  res.status(status).json({
-    success: false,
-    error: {
-      code: status >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST',
-      message: status >= 500 ? 'Something went wrong' : err.message,
-    },
-  });
+  let status = err.status || 500;
+  let code = err.expose && typeof err.code === 'string' ? err.code : 'BAD_REQUEST';
+  let message = err.message;
+
+  if (err.name === 'ZodError') {
+    [status, code, message] = [400, 'VALIDATION_ERROR', err.issues[0].message];
+  } else if (err.code === 11000) {
+    [status, code, message] = [409, 'EMAIL_TAKEN', 'That email is already registered'];
+  }
+  if (status >= 500) {
+    logger.error({ err, requestId: req.id });
+    [code, message] = ['INTERNAL_ERROR', 'Something went wrong'];
+  }
+  res.status(status).json({ success: false, error: { code, message } });
 }

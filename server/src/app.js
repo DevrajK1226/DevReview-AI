@@ -5,9 +5,11 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { logger } from './config/logger.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
+import authRouter from './routes/auth.js';
 import health from './routes/health.js';
 
-export function createApp({ clientUrl = 'http://localhost:5173' } = {}) {
+export function createApp(env = {}) {
+  const clientUrl = env.CLIENT_URL ?? 'http://localhost:5173';
   const app = express();
 
   app.use(pinoHttp({
@@ -22,6 +24,7 @@ export function createApp({ clientUrl = 'http://localhost:5173' } = {}) {
   app.use(cors({ origin: clientUrl, credentials: true }));
   app.use(express.json({ limit: '100kb' }));
 
+  app.use('/api/v1/auth', authRouter({ ...env, CLIENT_URL: clientUrl }));
   app.use('/api/v1', health);
   app.use(notFound);
   app.use(errorHandler);

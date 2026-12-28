@@ -1,40 +1,31 @@
-import axios from 'axios';
-import { useEffect, useState } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import AuthPage from './pages/AuthPage.jsx';
+import Dashboard from './pages/Dashboard.jsx';
 
-const api = axios.create({ baseURL: import.meta.env.VITE_API_URL, timeout: 8000 });
-
-const MESSAGES = {
-  checking: 'Checking the API…',
-  connected: 'API and database are connected.',
-  disconnected: 'API is running, but the database is disconnected.',
-  offline: 'Cannot reach the API. Start the server, then reload.',
-};
-
-function Home() {
-  const [status, setStatus] = useState('checking');
-
-  useEffect(() => {
-    api.get('/health')
-      .then((res) => setStatus(res.data.data.db))
-      .catch(() => setStatus('offline'));
-  }, []);
-
-  return (
-    <main className="mx-auto max-w-2xl px-6 py-16">
-      <h1 className="text-3xl font-semibold">DevReview AI</h1>
-      <p className="mt-2">Review, debug and understand your code.</p>
-      <p role="status" className="mt-8 border-l-4 border-blue-600 pl-4">{MESSAGES[status]}</p>
-    </main>
-  );
+// signedIn = true guards private pages; false keeps logged-in users off login/register.
+function Guard({ signedIn }) {
+  const { user, loading } = useAuth();
+  if (loading) return <p className="p-6">Loading…</p>;
+  if (Boolean(user) === signedIn) return <Outlet />;
+  return <Navigate to={signedIn ? '/login' : '/dashboard'} replace />;
 }
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Home />} />
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Guard signedIn={false} />}>
+            <Route path="/login" element={<AuthPage key="login" mode="login" />} />
+            <Route path="/register" element={<AuthPage key="register" mode="register" />} />
+          </Route>
+          <Route element={<Guard signedIn />}>
+            <Route path="/dashboard" element={<Dashboard />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
