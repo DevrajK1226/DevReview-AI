@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function Dashboard() {
@@ -10,7 +11,8 @@ export default function Dashboard() {
       </header>
       <main className="mx-auto max-w-4xl px-6 py-10">
         <h1 className="text-2xl font-semibold">Welcome, {user.name}</h1>
-        <p className="mt-2">You have no reviews yet. The code editor arrives on Day 3.</p>
+        <p className="mt-2">You have no reviews yet.</p>
+        <Link to="/review" className="mt-4 inline-block rounded bg-blue-700 px-4 py-2 text-white">Open code workspace</Link>
       </main>
     </div>
   );
