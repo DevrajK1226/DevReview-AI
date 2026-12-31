@@ -10,6 +10,8 @@ const schema = z.object({
   MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
   JWT_ACCESS_SECRET: secret,
   JWT_REFRESH_SECRET: secret,
+  GEMINI_API_KEY: z.string().min(1, 'GEMINI_API_KEY is required'),
+  GEMINI_MODEL: z.string().min(1).default('gemini-3.8-flash'),
 }).refine((env) => env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET, {
   message: 'JWT secrets must be different',
 });

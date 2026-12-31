@@ -20,7 +20,7 @@ export function errorHandler(err, req, res, next) {
   }
   if (status >= 500) {
     logger.error({ err, requestId: req.id });
-    [code, message] = ['INTERNAL_ERROR', 'Something went wrong'];
+    if (!err.expose) [code, message] = ['INTERNAL_ERROR', 'Something went wrong'];
   }
   res.status(status).json({ success: false, error: { code, message } });
 }
