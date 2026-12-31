@@ -2,6 +2,7 @@ import Editor, { DiffEditor } from '@monaco-editor/react';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ReviewPanel from '../components/ReviewPanel.jsx';
+import ToolPanel from '../components/ToolPanel.jsx';
 import { api } from '../services/api.js';
 import { LANGUAGES, MAX_CODE_LENGTH, readSourceFile } from '../utils/source.js';
 
@@ -19,7 +20,7 @@ export default function CodeReview() {
   const [consent, setConsent] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [result, setResult] = useState(null);
-  const [suggested, setSuggested] = useState(false);
+  const [compare, setCompare] = useState(null);
   const editorRef = useRef(null);
   const tooLong = code.length > MAX_CODE_LENGTH;
 
@@ -27,7 +28,7 @@ export default function CodeReview() {
     setReviewing(true);
     setError('');
     setResult(null);
-    setSuggested(false);
+    setCompare(null);
     try {
       const { data } = await api.post('/reviews', { code, language, consent }, { timeout: 150000 });
       setResult({ ...data.data, code });
@@ -40,7 +41,7 @@ export default function CodeReview() {
 
   const jumpTo = (line) => {
     setShowDiff(false);
-    setSuggested(false);
+    setCompare(null);
     // wait for the editor to come back if a diff was open
     setTimeout(() => {
       editorRef.current?.revealLineInCenter(line);
@@ -62,7 +63,7 @@ export default function CodeReview() {
       setLanguage(source.language);
       setShowDiff(false);
       setResult(null);
-      setSuggested(false);
+      setCompare(null);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -85,8 +86,9 @@ export default function CodeReview() {
         </label>
         <label>Upload <input type="file" onChange={upload} disabled={reading} className={button} /></label>
         <button className={button} onClick={() => setBaseline(code)} disabled={!code}>Set as original</button>
-        <button className={button} onClick={() => setShowDiff(!showDiff)} disabled={!baseline}>
-          {showDiff ? 'Back to editor' : 'Show diff'}
+        <button className={button} onClick={() => { setShowDiff(!(showDiff || compare)); setCompare(null); }}
+          disabled={!baseline && !compare}>
+          {showDiff || compare ? 'Back to editor' : 'Show diff'}
         </button>
       </div>
 
@@ -94,10 +96,10 @@ export default function CodeReview() {
       {error && <p role="alert" className="text-red-700">{error}</p>}
 
       <div className="border border-slate-300">
-        {showDiff || suggested ? (
+        {showDiff || compare ? (
           <DiffEditor
             height="60vh" language={language}
-            original={suggested ? result.code : baseline} modified={suggested ? result.suggestedCode : code}
+            original={compare?.original ?? baseline} modified={compare?.modified ?? code}
             loading={loading} options={{ ...options, readOnly: true }}
             keepCurrentOriginalModel keepCurrentModifiedModel
           />
@@ -125,13 +127,17 @@ export default function CodeReview() {
           {reviewing ? 'Reviewing…' : 'Review code'}
         </button>
         {result?.suggestedCode && (
-          <button className={button} onClick={() => setSuggested(!suggested)}>
-            {suggested ? 'Hide suggested code' : 'Compare suggested code'}
+          <button className={button} onClick={() => setCompare(compare ? null : { original: result.code, modified: result.suggestedCode })}>
+            {compare ? 'Close comparison' : 'Compare suggested code'}
           </button>
         )}
       </div>
-      {suggested && <p className="mt-2">AI suggestions are not verified. Nothing has been applied to your code.</p>}
+      {compare && <p className="mt-2">AI suggestions are not verified. Nothing has been applied to your code.</p>}
       {result && <ReviewPanel result={result} onSelect={jumpTo} />}
+      <ToolPanel
+        code={code} language={language} disabled={!consent || !code.trim() || tooLong}
+        onCompare={(original, modified) => { setCompare({ original, modified }); window.scrollTo(0, 0); }}
+      />
     </main>
   );
 }

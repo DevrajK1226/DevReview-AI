@@ -7,10 +7,11 @@ import { logger } from './config/logger.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import authRouter from './routes/auth.js';
 import reviewRouter from './routes/reviews.js';
-import { createGenerator } from './services/gemini.js';
+import { createGenerator, createToolRunner } from './services/gemini.js';
+import aiRouter from './routes/ai.js';
 import health from './routes/health.js';
 
-export function createApp(env = {}, { generate = createGenerator(env) } = {}) {
+export function createApp(env = {}, { generate = createGenerator(env), runTool = createToolRunner(env) } = {}) {
   const clientUrl = env.CLIENT_URL ?? 'http://localhost:5173';
   const app = express();
 
@@ -28,6 +29,7 @@ export function createApp(env = {}, { generate = createGenerator(env) } = {}) {
 
   app.use('/api/v1/auth', authRouter({ ...env, CLIENT_URL: clientUrl }));
   app.use('/api/v1/reviews', reviewRouter(env, generate));
+  app.use('/api/v1/ai', aiRouter(env, runTool));
   app.use('/api/v1', health);
   app.use(notFound);
   app.use(errorHandler);
