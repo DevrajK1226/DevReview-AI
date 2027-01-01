@@ -12,7 +12,8 @@ export default function Dashboard() {
       <main className="mx-auto max-w-4xl px-6 py-10">
         <h1 className="text-2xl font-semibold">Welcome, {user.name}</h1>
         <p className="mt-2">You have no reviews yet.</p>
-        <Link to="/review" className="mt-4 inline-block rounded bg-blue-700 px-4 py-2 text-white">Open code workspace</Link>
+        <Link to="/review" className="mt-4 inline-block rounded bg-blue-700 px-4 py-2 text-white">Open code workspace</Link>{' '}
+        <Link to="/repositories" className="ml-3 inline-block rounded border border-slate-400 px-4 py-2">GitHub repositories</Link>
       </main>
     </div>
   );

@@ -9,9 +9,11 @@ import authRouter from './routes/auth.js';
 import reviewRouter from './routes/reviews.js';
 import { createGenerator, createToolRunner } from './services/gemini.js';
 import aiRouter from './routes/ai.js';
+import githubRouter from './routes/github.js';
+import { createGithub } from './services/github.js';
 import health from './routes/health.js';
 
-export function createApp(env = {}, { generate = createGenerator(env), runTool = createToolRunner(env) } = {}) {
+export function createApp(env = {}, { generate = createGenerator(env), runTool = createToolRunner(env), fetchImpl = fetch } = {}) {
   const clientUrl = env.CLIENT_URL ?? 'http://localhost:5173';
   const app = express();
 
@@ -27,8 +29,10 @@ export function createApp(env = {}, { generate = createGenerator(env), runTool =
   app.use(cors({ origin: clientUrl, credentials: true }));
   app.use(express.json({ limit: '300kb' }));
 
+  const github = createGithub(env, fetchImpl);
+  app.use('/api/v1', githubRouter({ ...env, CLIENT_URL: clientUrl }, github, fetchImpl));
   app.use('/api/v1/auth', authRouter({ ...env, CLIENT_URL: clientUrl }));
-  app.use('/api/v1/reviews', reviewRouter(env, generate));
+  app.use('/api/v1/reviews', reviewRouter(env, generate, github));
   app.use('/api/v1/ai', aiRouter(env, runTool));
   app.use('/api/v1', health);
   app.use(notFound);

@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import AuthPage from './pages/AuthPage.jsx';
 import CodeReview from './pages/CodeReview.jsx';
+import Repositories from './pages/Repositories.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 
 // signedIn = true guards private pages; false keeps logged-in users off login/register.
@@ -24,6 +25,7 @@ export default function App() {
           <Route element={<Guard signedIn />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/review" element={<CodeReview />} />
+            <Route path="/repositories" element={<Repositories />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

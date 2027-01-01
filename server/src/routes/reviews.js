@@ -18,7 +18,7 @@ const body = z.object({
   consent: z.literal(true, 'Consent is required to send code to Gemini'),
 });
 
-export default function reviewRouter(env, generate) {
+export default function reviewRouter(env, generate, github) {
   const router = Router();
   router.use(requireAuth(env));
   const limiter = rateLimit({
@@ -28,7 +28,20 @@ export default function reviewRouter(env, generate) {
     message: { success: false, error: { code: 'RATE_LIMITED', message: 'Hourly review limit reached' } },
   });
 
-  router.post('/', limiter, async (req, res) => {
+  // For GitHub reviews the server fetches the file itself, so path and commit can be trusted.
+  const loadGithubFile = async (req, res, next) => {
+    const target = req.body?.github;
+    if (target) {
+      const { code, language, filePath, commitSha } = await github.file(
+        req.userId, String(target.repo), String(target.path), String(target.sha),
+      );
+      req.body = { code, language, consent: req.body.consent };
+      req.source = { sourceType: 'github', filePath, commitSha, title: filePath.slice(-120) };
+    }
+    next();
+  };
+
+  router.post('/', limiter, loadGithubFile, async (req, res) => {
     const input = body.parse(req.body);
     const safe = redact(input.code);
     const started = Date.now();
@@ -36,6 +49,7 @@ export default function reviewRouter(env, generate) {
       userId: req.userId,
       language: input.language,
       sourceType: input.sourceType,
+      ...req.source,
       redactedCode: safe.code,
       codeHash: createHash('sha256').update(safe.code).digest('hex'),
       aiModel: env.GEMINI_MODEL,
