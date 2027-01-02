@@ -45,9 +45,9 @@ describe('reviews', () => {
     const res = await submit(owner);
     expect(res.status).toBe(201);
     expect(generate.mock.calls[0][0].code).not.toContain('abcdef123456');
-    expect(res.body.data.issues).toHaveLength(2); // one AI (deduped, in range), one secret
-    expect(res.body.data.issues[0].endLine).toBe(2);
-    expect(res.body.data.review.score).toBe(84);
+    expect(res.body.data.issues).toHaveLength(3); // one AI (deduped, in range), one secret, one ESLint
+    expect(res.body.data.issues.find((i) => i.source === 'ai').endLine).toBe(2);
+    expect(res.body.data.review.score).toBe(83);
 
     const path = `/api/v1/reviews/${res.body.data.review._id}`;
     expect((await request(app).get(path).set('Authorization', owner)).status).toBe(200);

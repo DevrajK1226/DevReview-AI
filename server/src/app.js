@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import cors from 'cors';
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { logger } from './config/logger.js';
@@ -17,6 +18,9 @@ export function createApp(env = {}, { generate = createGenerator(env), runTool =
   const clientUrl = env.CLIENT_URL ?? 'http://localhost:5173';
   const app = express();
 
+  // Behind Render's proxy, use the real client address for rate limits.
+  if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
+
   app.use(pinoHttp({
     logger,
     genReqId: (req, res) => {
@@ -29,6 +33,12 @@ export function createApp(env = {}, { generate = createGenerator(env), runTool =
   app.use(cors({ origin: clientUrl, credentials: true }));
   app.use(express.json({ limit: '300kb' }));
 
+  app.use('/api/v1', rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 300,
+    skip: (req) => req.path === '/health' || req.path === '/ready',
+    message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many requests, try later' } },
+  }));
   const github = createGithub(env, fetchImpl);
   app.use('/api/v1', githubRouter({ ...env, CLIENT_URL: clientUrl }, github, fetchImpl));
   app.use('/api/v1/auth', authRouter({ ...env, CLIENT_URL: clientUrl }));

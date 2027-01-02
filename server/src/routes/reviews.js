@@ -8,12 +8,14 @@ import { requireAuth } from '../middleware/auth.js';
 import { httpError } from '../middleware/errorHandler.js';
 import Issue from '../models/Issue.js';
 import Review from '../models/Review.js';
+import { lint, merge } from '../services/analysis.js';
 import { redact } from '../services/redact.js';
 import { parseResult, score } from '../services/review.js';
 
 const body = z.object({
   language: z.enum(['javascript', 'typescript', 'python', 'java', 'cpp']),
-  code: z.string().max(50000, 'Code is too long').refine((c) => c.trim(), 'Code is empty'),
+  code: z.string().max(50000, 'Code is too long').refine((c) => c.trim(), 'Code is empty')
+    .refine((c) => !c.includes('\0'), 'Binary content is not allowed'),
   sourceType: z.enum(['manual', 'upload']).default('manual'),
   consent: z.literal(true, 'Consent is required to send code to Gemini'),
 });
@@ -66,14 +68,15 @@ export default function reviewRouter(env, generate, github) {
       throw httpError(502, 'AI_ERROR', 'The AI review failed. Please try again.');
     }
 
-    const found = [
-      ...result.issues.map((i) => ({ ...i, source: 'ai' })),
-      ...safe.lines.map((line) => ({
-        category: 'security', severity: 'high', source: 'secret-scanner',
-        title: 'Possible hard-coded secret', explanation: 'Move secrets to environment variables.',
-        startLine: line, endLine: line,
-      })),
-    ];
+    const secrets = safe.lines.map((line) => ({
+      category: 'security', severity: 'high', source: 'secret-scanner',
+      title: 'Possible hard-coded secret', explanation: 'Move secrets to environment variables.',
+      startLine: line, endLine: line,
+    }));
+    const found = merge(
+      [...secrets, ...lint(safe.code, input.language)],
+      result.issues.map((i) => ({ ...i, source: 'ai' })),
+    );
     const issues = await Issue.insertMany(found.map((i) => ({ ...i, reviewId: review.id })));
     review.set({
       summary: result.summary, complexity: result.complexity,

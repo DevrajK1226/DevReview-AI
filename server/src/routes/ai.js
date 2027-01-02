@@ -11,7 +11,8 @@ import { parseToolOutput, schemaFor, systemFor, TOOLS } from '../services/tools.
 
 const body = z.object({
   language: z.enum(['javascript', 'typescript', 'python', 'java', 'cpp']),
-  code: z.string().max(50000, 'Code is too long').refine((c) => c.trim(), 'Code is empty'),
+  code: z.string().max(50000, 'Code is too long').refine((c) => c.trim(), 'Code is empty')
+    .refine((c) => !c.includes('\0'), 'Binary content is not allowed'),
   errorLog: z.string().max(10000, 'Error log is too long').default(''),
   consent: z.literal(true, 'Consent is required to send code to Gemini'),
 });
